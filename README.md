@@ -71,6 +71,19 @@ uv sync
 
 GPU-specific packages (`flash-attn`, `vllm`, etc.) are listed in `pyproject.toml` and resolved by `uv sync` for the target environment.
 
+`flash-attn` is referenced via a local wheel path (`wheels/flash_attn-2.8.3-cp312-cp312-linux_x86_64.whl`, gitignored — not portable across
+machines/CUDA versions) because the prebuilt wheels published upstream only target specific torch/CUDA combinations (e.g.
+`cu12torch2.9`) and silently break with an `undefined symbol: ...c10_cuda_check_implementation...` `ImportError` if `uv sync`
+resolves a newer `torch` than the wheel was built against. If that happens (or on a fresh machine with no `wheels/` directory yet),
+rebuild it locally against whatever `torch` is currently resolved, then point `uv sync` at it:
+
+```bash
+mkdir -p wheels
+uv pip install --no-build-isolation --force-reinstall "flash-attn==2.8.3"
+cp "$(uv cache dir)"/sdists-v9/pypi/flash-attn/2.8.3/*/flash_attn-2.8.3-cp312-cp312-linux_x86_64.whl wheels/
+uv sync  # re-links flash-attn from wheels/ per [tool.uv.sources] in pyproject.toml, without touching the resolved torch version
+```
+
 ## Data
 
 Download SpokenWOZ from [spokenwoz.github.io](https://spokenwoz.github.io/) and place the raw files under `data/raw/`:

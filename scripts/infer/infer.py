@@ -275,6 +275,13 @@ def _get_turn_idx(sample: dict[str, Any]) -> int:
     return turn_idx
 
 
+def _sample_key(sample: dict[str, Any]) -> str:
+    """Stable per-sample key, used to store and look up predicted-mode results."""
+    if "id" in sample:
+        return sample["id"]
+    return f"{sample.get('dialogue_id', 'unknown')}_{_get_turn_idx(sample)}"
+
+
 # ---------------------------------------------------------------------------
 # Predicted mode helpers
 # ---------------------------------------------------------------------------
@@ -538,7 +545,7 @@ def run_predicted(
             solution = extract_solution(sample)
             meta = extract_metadata(sample)
             meta["input_belief_state"] = input_state_str
-            sample_id = sample.get("id", f"{did}_{round_idx}")
+            sample_id = _sample_key(sample)
             results_map[sample_id] = {
                 "prediction": prediction,
                 "solution": solution,
@@ -547,12 +554,14 @@ def run_predicted(
 
     # Return results in original data order
     results = []
+    num_missing = 0
     for sample in data:
-        sample_id = sample.get("id", "unknown")
+        sample_id = _sample_key(sample)
         if sample_id in results_map:
             results.append(results_map[sample_id])
         else:
             # Fallback: should not happen
+            num_missing += 1
             results.append(
                 {
                     "prediction": "",
@@ -560,6 +569,12 @@ def run_predicted(
                     **extract_metadata(sample),
                 }
             )
+
+    if num_missing:
+        print(
+            f"[WARN] {num_missing}/{len(data)} samples had no prediction "
+            f"(written with empty prediction)"
+        )
 
     return results
 

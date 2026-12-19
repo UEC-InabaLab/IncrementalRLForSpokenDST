@@ -20,7 +20,7 @@ User: i'd like something cheap .
 ```
 
 Training uses a two-stage pipeline:
-1. **SFT** — supervised fine-tuning with QLoRA (rank 64, α 128, 4-bit NF4)
+1. **SFT** — supervised fine-tuning with LoRA (rank 64, α 128, BF16)
 2. **GRPO** — reinforcement learning with a composite reward (transcript WER + diff F1 + exact match + format)
 
 Evaluated on [SpokenWOZ](https://github.com/ZekangLi/SpokenWOZ).
@@ -195,7 +195,14 @@ bash scripts/train/train_sft.sh
 bash scripts/train/train_sft.sh
 ```
 
-Converts GRPO-format data to SFT format automatically, then runs QLoRA fine-tuning.
+Converts GRPO-format data to SFT format automatically, then runs LoRA fine-tuning.
+
+> **Note on quantization.** The paper (Sec. 3.2) states that SFT used QLoRA with
+> 4-bit NF4 and double quantization. This is incorrect: the training scripts
+> passed `--quant_bits 4` without `--quant_method bnb`, so ms-swift loaded the
+> base model unquantized and all reported models were trained with BF16 LoRA
+> (DeepSpeed ZeRO-2, multi-GPU). The scripts now omit the unused quantization
+> arguments so that they match the reported experiments.
 
 ### Stage 2 — GRPO
 
@@ -228,6 +235,14 @@ bash scripts/infer/infer_predicted.sh
 ```
 
 Both scripts run inference then evaluation automatically and write results to `output/`.
+
+In predicted mode, the opening user utterance of each dialogue is given as
+ground-truth text and is not a prediction target, but it can already set slots.
+`infer_predicted.sh` therefore starts each dialogue from the gold state right
+after that utterance (`--seed-gold-initial-state`). Set
+`SEED_GOLD_INITIAL_STATE=0` to start from an empty state `{}` instead; in that
+case, dialogues whose opening utterance sets slots start out wrong, and since
+the incremental model only emits diffs, those slots are rarely recovered.
 
 ## Evaluation
 

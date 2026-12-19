@@ -443,6 +443,7 @@ def run_predicted(
     sampling_params: SamplingParams,
     audio_base_dir: str | None,
     lora_request: Optional[LoRARequest],
+    seed_gold_initial_state: bool = False,
 ) -> list[dict[str, Any]]:
     """Run inference using model-predicted history (cascading evaluation).
 
@@ -491,9 +492,20 @@ def run_predicted(
         # never transcribed — so it's injected directly here rather than
         # relying on the model to have reproduced it in a prior round's
         # <transcript> output.
+        #
+        # The opening user utterance is not a prediction target, but it can
+        # already set slots. With seed_gold_initial_state, each dialogue
+        # therefore starts from its first sample's gold prev_belief_state (the
+        # state right after the opening utterance) instead of {}; otherwise
+        # those slots are missing from the very first predicted turn and, since
+        # the incremental model only emits diffs, are rarely recovered.
         for sample, did in zip(round_samples, round_dids):
             if not pred_history[did]:
                 pred_history[did].append(f"User: {sample['opening_user_text']}")
+                if seed_gold_initial_state:
+                    pred_state[did] = json.loads(
+                        extract_metadata(sample)["prev_belief_state"]
+                    )
             pred_history[did].append(f"System: {sample['sys_text']}")
 
         # Build messages with predicted history/state
@@ -613,6 +625,15 @@ def main():
         "--gpu-memory-utilization", type=float, default=0.9
     )
     parser.add_argument("--max-lora-rank", type=int, default=64)
+    parser.add_argument(
+        "--seed-gold-initial-state",
+        action="store_true",
+        help=(
+            "predicted mode: start each dialogue from its first sample's gold "
+            "prev_belief_state (the state after the opening user utterance, "
+            "which is given as text and not predicted) instead of {}"
+        ),
+    )
     args = parser.parse_args()
 
     # --- Load data ---
@@ -656,7 +677,8 @@ def main():
         )
     else:
         results = run_predicted(
-            llm, data, sampling_params, args.audio_base_dir, lora_request
+            llm, data, sampling_params, args.audio_base_dir, lora_request,
+            seed_gold_initial_state=args.seed_gold_initial_state,
         )
 
     # --- Write results ---

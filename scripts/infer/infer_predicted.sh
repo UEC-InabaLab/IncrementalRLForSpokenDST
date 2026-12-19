@@ -69,6 +69,12 @@ if [ -n "${AUDIO_BASE_DIR}" ]; then
     INFER_ARGS+=(--audio-base-dir "${AUDIO_BASE_DIR}")
 fi
 
+# Start each dialogue from the gold state after the opening user utterance
+# (given as text, not predicted). Set SEED_GOLD_INITIAL_STATE=0 to start from {}.
+if [ "${SEED_GOLD_INITIAL_STATE:-1}" = "1" ]; then
+    INFER_ARGS+=(--seed-gold-initial-state)
+fi
+
 # ---------------------------------------------------------------------------
 # Run inference
 # ---------------------------------------------------------------------------

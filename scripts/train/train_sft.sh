@@ -68,10 +68,6 @@ nohup uv run torchrun --nproc_per_node=${NUM_GPUS} \
     $(uv run python -c "import swift; print(swift.__path__[0])")/cli/sft.py \
     --model "${MODEL_PATH}" \
     --tuner_type lora \
-    --quant_bits 4 \
-    --bnb_4bit_compute_dtype bfloat16 \
-    --bnb_4bit_quant_type nf4 \
-    --bnb_4bit_use_double_quant true \
     --lora_rank ${LORA_RANK} \
     --lora_alpha ${LORA_ALPHA} \
     --torch_dtype bfloat16 \
